@@ -1,0 +1,9 @@
+@import "tailwindcss";
+
+@theme {
+  /* High-Energy, Food-Centric Palette */
+  --color-brand-primary: #F97316; /* Electric Orange */
+  --color-brand-secondary: #FACC15; /* Golden Yellow */
+  --color-brand-bg: #FFF7ED; /* Very light Peach (not dull white) */
+  --color-brand-text: #431407; /* Dark Chocolate Brown for contrast */
+}

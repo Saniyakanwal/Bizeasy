@@ -21,12 +21,30 @@ export async function POST(request: Request) {
     });
     const { data: order, error: orderError } = await admin
       .from('orders')
-      .select('id, user_id, customer_name, phone_number, address, product_id')
+      .select('id, user_id, customer_name, phone_number, address, product_id, created_at')
       .eq('id', orderId)
       .maybeSingle();
 
     if (orderError || !order) {
       return NextResponse.json({ error: 'Order not found.' }, { status: 404 });
+    }
+
+    // Only notify for a freshly placed order; this endpoint is intentionally public
+    // because customers are not signed in at checkout.
+    const createdAt = new Date(order.created_at).getTime();
+    if (!Number.isFinite(createdAt) || Date.now() - createdAt > 10 * 60 * 1000) {
+      return NextResponse.json({ error: 'Order notification window expired.' }, { status: 410 });
+    }
+
+    const { error: claimError } = await admin
+      .from('order_notification_logs')
+      .insert({ order_id: String(order.id), status: 'sending' });
+    if (claimError) {
+      if (claimError.code === '23505') {
+        return NextResponse.json({ success: true, notificationSent: false, message: 'Notification already processed.' });
+      }
+      console.error('[Order notification] Could not claim notification:', claimError.message);
+      return NextResponse.json({ error: 'Notification service is not ready. Apply the database migration.' }, { status: 503 });
     }
 
     const { data: profile, error: profileError } = await admin
@@ -62,9 +80,11 @@ export async function POST(request: Request) {
 
     if (!response.ok) {
       console.error('[UltraMsg] Notification failed:', await response.text());
+      await admin.from('order_notification_logs').update({ status: 'failed' }).eq('order_id', String(order.id));
       return NextResponse.json({ success: true, notificationSent: false, message: 'Order saved; WhatsApp notification failed.' });
     }
 
+    await admin.from('order_notification_logs').update({ status: 'sent' }).eq('order_id', String(order.id));
     return NextResponse.json({ success: true, notificationSent: true });
   } catch (error) {
     console.error('[Order notification] Error:', error);

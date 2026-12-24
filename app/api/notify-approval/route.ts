@@ -6,7 +6,8 @@ export async function POST(request: Request) {
     const webhookSecret = process.env.SUPABASE_WEBHOOK_SECRET;
     const authHeader = request.headers.get('x-webhook-secret') || request.headers.get('authorization');
 
-    if (webhookSecret && authHeader !== webhookSecret && authHeader !== `Bearer ${webhookSecret}`) {
+    // Fail closed: never accept unsigned webhook calls when the secret is missing.
+    if (!webhookSecret || authHeader !== webhookSecret && authHeader !== `Bearer ${webhookSecret}`) {
       console.warn('[Webhook] Unauthorized webhook call attempt blocked.');
       return NextResponse.json({ error: 'Unauthorized webhook call' }, { status: 401 });
     }

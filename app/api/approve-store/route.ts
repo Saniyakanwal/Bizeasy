@@ -16,9 +16,9 @@ export async function GET(request: Request) {
   const userId = searchParams.get('userId');
   const secret = searchParams.get('secret');
 
-  const EXPECTED_SECRET = process.env.ADMIN_APPROVAL_SECRET || 'bizeasy_secret_123';
+  const EXPECTED_SECRET = process.env.ADMIN_APPROVAL_SECRET;
 
-  if (secret !== EXPECTED_SECRET) {
+  if (!EXPECTED_SECRET || EXPECTED_SECRET.length < 32 || secret !== EXPECTED_SECRET) {
     return NextResponse.json({ error: 'Unauthorized key' }, { status: 401 });
   }
 
@@ -27,7 +27,7 @@ export async function GET(request: Request) {
   }
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
   if (!supabaseUrl || !serviceKey) {
     return NextResponse.json({ error: 'Missing Supabase keys' }, { status: 500 });
@@ -102,9 +102,9 @@ export async function POST(request: Request) {
     const userId = formData.get('userId')?.toString();
     const secret = formData.get('secret')?.toString();
 
-    const EXPECTED_SECRET = process.env.ADMIN_APPROVAL_SECRET || 'bizeasy_secret_123';
+    const EXPECTED_SECRET = process.env.ADMIN_APPROVAL_SECRET;
 
-    if (secret !== EXPECTED_SECRET) {
+    if (!EXPECTED_SECRET || EXPECTED_SECRET.length < 32 || secret !== EXPECTED_SECRET) {
       return NextResponse.json({ error: 'Unauthorized key' }, { status: 401 });
     }
 
@@ -113,7 +113,7 @@ export async function POST(request: Request) {
     }
 
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
     if (!supabaseUrl || !serviceKey) {
       return NextResponse.json({ error: 'Missing Supabase keys' }, { status: 500 });

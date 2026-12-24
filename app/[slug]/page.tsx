@@ -165,7 +165,7 @@ export default function BusinessCatalog({ params }: PageProps) {
         .join(', ');
 
       // 1. Save Order to Supabase
-      const { error } = await supabase.from('orders').insert([
+      const { data: savedOrder, error } = await supabase.from('orders').insert([
         {
           product_id: cartList[0].product.id,
           customer_name: customerName,
@@ -174,9 +174,9 @@ export default function BusinessCatalog({ params }: PageProps) {
           status: 'Pending',
           ...(profile.id && { user_id: profile.id }),
         },
-      ]);
+      ]).select('id').single();
 
-      if (error) {
+      if (error || !savedOrder) {
         console.error('Supabase Error Details:', error);
         throw error;
       }
@@ -199,27 +199,12 @@ export default function BusinessCatalog({ params }: PageProps) {
         `• Phone: ${phoneNumber}\n` +
         `• Delivery Address: ${address}`;
 
-      const storePhone = profile.phone_number || '';
-      const formattedPhone = storePhone.replace(/[^0-9]/g, '');
-
-      // 3. Send Direct Background Request to WhatsApp Provider (Without Redirect)
-      if (formattedPhone) {
-        // Apni UltraMsg/Whapi instance credentials yahan replace karein
-        const instanceId = process.env.NEXT_PUBLIC_ULTRAMSG_INSTANCE_ID || 'instanceXXXXX';
-        const token = process.env.NEXT_PUBLIC_ULTRAMSG_TOKEN || 'your_token';
-
-        fetch(`https://api.ultramsg.com/${instanceId}/messages/chat`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/x-www-form-urlencoded',
-          },
-          body: new URLSearchParams({
-            token: token,
-            to: formattedPhone,
-            body: whatsappMsg,
-          }),
-        }).catch((err) => console.error('Silent WhatsApp Send Error:', err));
-      }
+      // Send notification through a server route. Provider credentials stay server-side.
+      fetch('/api/send-order-notification', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orderId: savedOrder.id }),
+      }).catch((err) => console.error('Order notification request failed:', err));
 
       // 4. Form Reset & Show Success Screen
       setIsCheckoutOpen(false);

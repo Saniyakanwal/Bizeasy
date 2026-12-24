@@ -81,10 +81,12 @@ export default function BusinessCatalog({ params }: PageProps) {
           return;
         }
 
-        const isPending = 
-          profData.is_approved === false || 
-          profData.is_approved === 'FALSE' || 
-          profData.status?.toLowerCase() === 'pending';
+        // Prefer the explicit lifecycle status when present. This prevents an old
+        // is_approved=false value from keeping a newly approved store offline.
+        const normalizedStatus = String(profData.status || '').toLowerCase();
+        const isPending = normalizedStatus
+          ? normalizedStatus !== 'approved'
+          : profData.is_approved === false || profData.is_approved === 'FALSE';
 
         if (isPending) {
           setErrorStatus('PENDING');

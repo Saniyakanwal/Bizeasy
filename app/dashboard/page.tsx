@@ -49,12 +49,14 @@ interface Order {
   status: string;
   created_at: string;
   updated_at: string;
+  user_id: string;
 }
 
 export default function Dashboard() {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [ownerId, setOwnerId] = useState<string | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [showAddItem, setShowAddItem] = useState(false);
@@ -127,9 +129,10 @@ export default function Dashboard() {
           return;
         }
 
+        setOwnerId(user.id);
         const [profRes, ordRes] = await Promise.all([
           supabase.from('profiles').select('id, business_name, logo_url').eq('id', user.id).maybeSingle(),
-          supabase.from('orders').select('id, product_id, customer_name, phone_number, address, status, created_at, updated_at').order('created_at', { ascending: false }),
+          supabase.from('orders').select('id, product_id, customer_name, phone_number, address, status, created_at, updated_at, user_id').eq('user_id', user.id).order('created_at', { ascending: false }),
         ]);
 
         if (profRes.error) throw profRes.error;
@@ -154,12 +157,15 @@ export default function Dashboard() {
     init();
   }, [router]);
 
-  // Realtime Supabase Subscription
+  // Realtime Supabase Subscription: listen only to this business's orders.
   useEffect(() => {
+    if (!ownerId) return;
+
     const channel = supabase
-      .channel('public:orders')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, (payload) => {
+      .channel(`orders:${ownerId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders', filter: `user_id=eq.${ownerId}` }, (payload) => {
         const newOrder = payload.new as Order;
+        if (!newOrder || newOrder.user_id !== ownerId) return;
 
         if (payload.eventType === 'INSERT') {
           playSoundRef.current();
@@ -187,7 +193,7 @@ export default function Dashboard() {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, []);
+  }, [ownerId]);
 
   // Web Push Subscription Logic
   const handlePushToggle = async () => {
@@ -238,7 +244,8 @@ export default function Dashboard() {
     );
 
     try {
-      const { error } = await supabase.from('orders').update({ status: 'Delivered' }).eq('id', orderId);
+      if (!profile?.id) throw new Error('Business profile not loaded.');
+      const { error } = await supabase.from('orders').update({ status: 'Delivered' }).eq('id', orderId).eq('user_id', profile.id);
       if (error) throw error;
     } catch (e) {
       console.error('Mark as delivered failed:', e);

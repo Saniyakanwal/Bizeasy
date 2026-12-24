@@ -33,7 +33,6 @@ export async function POST(request: Request) {
       );
     }
 
-    const userId = encodeURIComponent(profile.id);
     const approvalLink = new URL('/api/approve-store', siteUrl);
     approvalLink.searchParams.set('userId', profile.id);
     approvalLink.searchParams.set('secret', secret);

@@ -183,24 +183,6 @@ export default function BusinessCatalog({ params }: PageProps) {
         throw error;
       }
 
-      // 2. Format Message Text
-      const itemsListFormatted = cartList
-        .map((ci) => {
-          const name = ci.product.item_name || ci.product.title || 'Item';
-          const lineTotal = (parseFloat(ci.product.price) || 0) * ci.quantity;
-          return `• *${name}* x ${ci.quantity} = PKR ${lineTotal}`;
-        })
-        .join('\n');
-
-      const whatsappMsg = `*New Order Received! 🛍️*\n\n` +
-        `*Store:* ${storeName}\n\n` +
-        `*Items Ordered:*\n${itemsListFormatted}\n\n` +
-        `*Total Amount:* PKR ${totalPrice}\n\n` +
-        `*Customer Details:*\n` +
-        `• Name: ${customerName}\n` +
-        `• Phone: ${phoneNumber}\n` +
-        `• Delivery Address: ${address}`;
-
       // Send notification through a server route. Provider credentials stay server-side.
       fetch('/api/send-order-notification', {
         method: 'POST',
